@@ -47,9 +47,110 @@ or keyed in on CineJoy so the gate saves it, and clears CineJoy's session when
 Blendy Play signs out. Registering needs CineJoy's Turnstile captcha, so the
 app never creates accounts by itself.
 
-## Latest session — 2026-11-24
+## Latest session — 2026-12-06
 
-- **1.7.2 is built but not deployed.** It is a **required** update
+- **1.7.3 is live on Android.** The server log shows `app=android/1.7.3`
+  requests; Windows is on 1.7.2.
+- **"Can't reach Blendy Play … it's not your connection" with "error 200"**
+  (`ae8860e`, gate, all apps). A user's app got a 200 whose body wasn't
+  JSON, and Django logged nothing from her at all: a Wi-Fi sign-in page, a
+  network or DNS filter, a VPN or ad blocker, or the host's firewall answered
+  in its place. The gate called that a fault on our side. It now says the
+  network answered with a page that isn't ours, and the reference reads
+  `unexpected page 200`. To sort out a user who hits it: have them open
+  `https://blendyplay.mainakimani.com/api/plans` in the phone's browser on
+  the same connection (JSON = something in the app's path, e.g. a VPN or
+  Private DNS; a login or block page = their network; a captcha = the host's
+  firewall, whitelist their IP). Needs an app release to reach users.
+- **The request log now names the Android device** (`mk-flix-be` `dc2b1d3`,
+  **not deployed yet**). The start line adds `device="<model>" android=<n>`
+  and, for requests from the gate, `webview=<version>`, parsed from the
+  User-Agent the app already sends. No app release needed. Why: **TCL TVs
+  stutter during playback while Skyworth TVs on the same build don't**, which
+  points at the device (old WebView, weak GPU on a 4K panel). Next step there:
+  compare TCL and Skyworth `webview=` values once deployed, and have a TCL
+  user update "Android System WebView" from the Play Store and retry.
+- **The TV's "Next Episode" button stays in view and selected** (`2922dc3`,
+  `mkflix-tv.js`). The site pops it up over the bottom right of the video
+  about 90 s before an episode ends, fills it as a countdown, then moves on
+  by itself. `markChrome()` treated its pop-up area as player controls and
+  faded it with them, and nothing was highlighted. Now it is never faded,
+  takes the highlight when it appears (not while "Still watching?" holds
+  playback), and one OK on it plays on even with the controls hidden. It's
+  found by its text, "Next Episode". Checked against cinejoy.pk in headless
+  Chrome (a small CDP script driving `google-chrome --remote-debugging-port`,
+  since Claude in Chrome wasn't connected): the old script faded it and OK
+  only revealed the controls; the new one moved S1 E2 → E3 on one OK. **Not
+  yet tried on a real TV.**
+- **Test APK:** `~/Desktop/blendy-play-1.7.3-test.apk` (debug build, still
+  1.7.3 / code 173, from `2922dc3`, live backend). It carries both app fixes
+  above. Signed with this machine's debug key, so uninstall Blendy Play on a
+  TV before installing it.
+- **Playback lag on TVs, other findings.** WebView setup and the ad-host
+  check are cheap. On TV the film plays inline in the page (never true
+  fullscreen), so the GPU composites every frame with the scaled page. While
+  the controls are hidden, every page change (the time display ticks several
+  times a second) re-runs `markChrome()`, which measures every element
+  around the video; `mkflix-lock.js`, `mkflix-menu.js`, `mkflix-footer.js`
+  and `mkflix-notice.js` also re-scan the page on every change, though none
+  of them does anything on a watch page. Trimming that, and trying true
+  fullscreen on TV, are the options if the WebView turns out not to be it.
+- **Browser extension** (from 2026-11-26, not covered here before): phase 1
+  runs the shared scripts on cinejoy.pk in Chrome (`a75a331`); the plan is
+  `docs/browser-extension-plan.md`. `mk-flix-extension/build.mjs` builds the
+  gate from `mk-flix-desktop/mkflix-account.html`, so rebuild it after gate
+  changes.
+
+## Session — 2026-11-25
+
+- **1.7.3 is built but not uploaded** (uploaded later; see above). It is an **Android-only, optional**
+  update: Windows and Linux stay on 1.7.2, and the minimum stays 1.7.2
+  everywhere, so nothing changes on the backend. Everything to upload, with
+  `DEPLOY-1.7.3.md`, is in `~/Desktop/blendy-play-deploy/1.7.3/`. Upload the
+  `1.7.3/` folder, then the manifest pair. **Keep the server's `1.7.2/`
+  folder**: the desktop downloads still point at it (only its APK can go).
+  Built from `main` at `4da9099`.
+- **Failed pages are retried twice before the error screen** (`aab4c83`).
+  A renderer crash, a cinejoy.pk page still blank after the 15 s splash, or
+  a passing network fault (timeouts, dropped connections, DNS; not offline
+  or certificate errors) now reloads the page behind the splash after 1 s,
+  then 3 s, and only then shows `error.html`. Each attempt gets a fresh
+  15 s, and each Retry tap gets two more. The count lives in static fields
+  so it survives the `recreate()` after a crash, and a page only earns a
+  fresh count after staying up 10 s. A page that never draws now takes
+  about 49 s to reach the error screen (was 15 s).
+- **The splash's content check reports `site` / `other` / false.** Before,
+  any page that wasn't cinejoy.pk counted as drawn, so mid-retry the
+  previous page (gate, error screen) or the WebView's own network error
+  page (`chrome-error://`) dropped the splash. Only `site` counts as the page
+  working. cinejoy.pk can draw from its cache with the network dead and then
+  start a fresh page load of its own, which is why a waiting retry is
+  cancelled once the site draws.
+- **Fixed an app crash after a renderer crash** (`aca7cea`, also in 1.7.3).
+  If the renderer died while the splash was up, the old screen's 15 s splash
+  timeout still ran after the rebuild and `dismissSplash()` threw a
+  NullPointerException, closing the app. Likely on low-memory TVs during the
+  hand-off splash.
+- **Tested on the Television_1080p emulator** (API 36, WebView 143) with a
+  test-only build: forced renderer crashes (`chrome://crash`), forced blank
+  pages (empty main-frame response) and dropped connections (a host proxy
+  that hangs up after CONNECT). Each gave two silent retries, then the
+  error screen. **Not seen:** a retry that ends with the real site loading,
+  because the office VPN now intercepts cinejoy.pk itself (certificate from
+  Untangle), so no emulator here can load the site while it's up. Try a
+  real TV away from the office.
+- **`publish.mjs --keep <platform> --previous <live releases.json>`**
+  (`2d599ba`): releases one platform and carries the others' entries over
+  unchanged from the live manifest, after checking its signature. `--skip`
+  still drops a platform (and its download) entirely. See
+  `release/README.md`, "Releasing one platform only".
+- **1.7.2 is live** (the live manifest was 1.7.2 on all three platforms,
+  minimum 1.7.2). Whether the Daily plan and the cron line went in with it
+  wasn't confirmed.
+
+## Session — 2026-11-24
+
+- **1.7.2 was built here, and deployed after this session.** It is a **required** update
   (manifest minimum 1.7.2). Besides renewal reminders, one-tap renew and
   the KES 29 daily pass (plan: `docs/renewals-and-daily-pass-plan.md`; the
   1.7.1 referrals are in `docs/referrals-plan.md`), it now also carries
@@ -333,6 +434,14 @@ blendy-play commits:
 - `74de4d8` the portal: product page, sign-in, account area, admin dashboard
 
 mk-flix commits:
+- `2922dc3` TV: the "Next Episode" button stays in view and takes the highlight
+- `ae8860e` gate: a 200 that isn't our JSON blames the network, reference "unexpected page"
+- `a75a331` browser extension: the shared scripts on cinejoy.pk in Chrome
+- `0b52610` browser extension plan
+- `4da9099` release 1.7.3 (Android only)
+- `2d599ba` `publish.mjs --keep`: release one platform, keep the others' live entries
+- `aab4c83` failed pages retried twice behind the splash before the error screen
+- `aca7cea` no app crash when the renderer dies while the splash is up
 - `44a1ab2` picture-in-picture: note with Open Settings when it's turned off for the app
 - `a93162e` picture-in-picture: the film zooms into the window (source rectangle hint), not a white card
 - `b17bd8b` picture-in-picture on Android phones and desktop
@@ -373,6 +482,7 @@ mk-flix commits:
 - `7aada6f` the account gate (onboarding + M-Pesa paywall) wired into both apps
 
 mk-flix-be commits:
+- `dc2b1d3` request log names the Android device: model, Android and WebView version (274 tests)
 - `4f9447f` timestamps on the queued email log
 - `4e75a7e` receipts, welcome, "password changed" and invites sent from the queue (190 tests)
 - `d335da2` M-Pesa Buy Goods till (`MPESA_TILL_NUMBER`)
@@ -661,7 +771,8 @@ backend). Step-by-step guide: `mk-flix-be/DEPLOY.md`.
   answer 426 `update_required` below them, and the gate shows Update required.
 - **Releasing:** `release/README.md` — bump versions, build, run
   `node release/publish.mjs --notes "…" [--min x.y.z]`, upload the version
-  folder first and the manifest last.
+  folder first and the manifest last. One platform only: `--keep` the others
+  with `--previous` pointing at the live `releases.json` (and its `.sig`).
 - **Keys (back up both, never replace):** manifest signing key
   `~/.config/blendy-release/manifest-signing-key.pem`; Android keystore
   `~/keys/blendy-play-release.jks` (password in `~/.gradle/gradle.properties`,
@@ -675,8 +786,9 @@ backend). Step-by-step guide: `mk-flix-be/DEPLOY.md`.
   removal not confirmed).
 - **In the field:** 1.6.0 apps on Android and Linux have checked in, and 1.5.1
   apps got 426 Update required, so the update path works.
-- **Current:** 1.7.1 is live (as of 2026-11-24). 1.7.2 is built, as a
-  required update, and waiting to be deployed (see "Latest session").
+- **Current:** 1.7.2 is live on all platforms (minimum 1.7.2). 1.7.3,
+  Android only and optional, is built and waiting to be uploaded (see
+  "Latest session").
 
 ## The rename
 
@@ -755,11 +867,20 @@ For local testing: `MKFLIX_API_BASE=http://localhost:8000/api npm start`.
 
 ## Not done yet / next steps
 
-- **Deploy 1.7.2** with `~/Desktop/blendy-play-deploy/1.7.2/DEPLOY-1.7.2.md`.
-  The order matters: the backend `MIN_APP_VERSION_*` go to 1.7.2 before the
-  Daily plan is created. In its phone test, also try picture-in-picture
-  (the button, and Home mid-film), and check the screen stays on through a
-  few minutes of a film.
+- **Deploy `mk-flix-be` `dc2b1d3`** (pull on cPanel, Restart in Setup
+  Python App), then compare the `webview=` values of TCL and Skyworth TVs in
+  `stderr.log`. Decide the TCL lag fix from that (see "Latest session").
+- **Try the test APK on a real TV:** the "Next Episode" button near the end
+  of an episode should stay visible and highlighted, and one OK should play
+  on. Then release the two app fixes (`ae8860e`, `2922dc3`): Android, plus
+  desktop and the extension for the gate message.
+- **Try a retry on a real TV** away from the office network (from 1.7.3).
+- **Confirm the rest of 1.7.2** went in: the Daily plan in the Django
+  admin and the reminder cron line (see `DEPLOY-1.7.2.md`).
+- **Retry wait:** a page that never draws now takes ~49 s to reach the error
+  screen. Shorten the retries' wait if that feels too long on TVs.
+- **Older TVs in general:** the request log will show what WebView each
+  device runs once `dc2b1d3` is deployed; tune from that.
 - **Picture-in-picture on real devices:** a real phone (including
   pinch-resizing), Android 8–11, and the desktop app with a real film.
 
@@ -782,12 +903,13 @@ For local testing: `MKFLIX_API_BASE=http://localhost:8000/api npm start`.
 ## Caveats worth re-reading
 
 - The injected menu/lock scripts depend on **cinejoy.pk's real logged-in DOM**. They work today and stay defensive (they do nothing if they can't find their target); likely tuning points if cinejoy changes: the settings-submenu detection, the bottom-bar detection (`position: fixed` at the viewport bottom), and poster detection (`<img>`, not CSS backgrounds).
+- The TV's "Next Episode" handling finds the site's button by its text ("Next Episode"); if cinejoy renames it, it fades with the controls again.
 - Picture-in-picture also depends on cinejoy's player markup (`.player-root`, the buttons' aria-labels, `.lp-subtitle`); see "Playback".
-- A film stuck at 0:00 may be the network, not the app: the office firewall intercepts some of cinejoy's video servers (see "Latest session").
+- A film stuck at 0:00 may be the network, not the app: the office firewall intercepts some of cinejoy's video servers, and over the office VPN cinejoy.pk itself (see "Session — 2026-11-24" and "Latest session").
 - Terms, emails and the portal describe Blendy Play as not hosting content. Imagery of the third-party site's films (posters, titles) belongs to its owners; check the rights before using it in marketing.
 - Charging for ad-free access to a third-party site may conflict with that site's own terms; have a lawyer look at this together with the Terms and Conditions.
 
 ## Where the raw session lives
 
-- Local transcripts (this machine), in `~/.claude/projects/-home-mk-dev-mk-flix/`: `01f7c073-67e5-47d5-8b14-f5a1d2d22235.jsonl` (the build-out) and `e7756eab-d8b0-46a7-bc93-1720d74eb355.jsonl` (2026-11-13 → 16: CORS, M-Pesa sandbox, gate fixes, rename, terms, email, portal and dashboard, email verification, forgot password, releases 1.5.0–1.6.0, outages and logging, devices, staff, live till payments, the email queue) and `fa2ed18c-23ce-440c-a5a4-2d72f54057fd.jsonl` (2026-11-24: the 1.7.2 rebuilds, the Chromecast check, picture-in-picture, screen on). On the same machine, `claude --resume` lists past sessions and `claude -c` continues the most recent.
+- Local transcripts (this machine), in `~/.claude/projects/-home-mk-dev-mk-flix/`: `01f7c073-67e5-47d5-8b14-f5a1d2d22235.jsonl` (the build-out) and `e7756eab-d8b0-46a7-bc93-1720d74eb355.jsonl` (2026-11-13 → 16: CORS, M-Pesa sandbox, gate fixes, rename, terms, email, portal and dashboard, email verification, forgot password, releases 1.5.0–1.6.0, outages and logging, devices, staff, live till payments, the email queue) and `fa2ed18c-23ce-440c-a5a4-2d72f54057fd.jsonl` (2026-11-24: the 1.7.2 rebuilds, the Chromecast check, picture-in-picture, screen on) and `7c67a383-fa48-4396-9f0c-3f6201514b68.jsonl` (2026-11-25: silent retries, the renderer-crash fix, `--keep`, 1.7.3) and `6daef5f7-2b98-4cb3-94bc-6cd6af89d039.jsonl` (2026-12-06: the "error 200" user, device logging, TCL lag, the Next Episode button). On the same machine, `claude --resume` lists past sessions and `claude -c` continues the most recent.
 - On a different machine, this file + the three GitHub repos are the handoff.
