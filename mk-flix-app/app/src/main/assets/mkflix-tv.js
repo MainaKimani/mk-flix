@@ -245,6 +245,19 @@
   var INTERACTIVE = 'button,[role="button"],[role="slider"],[role="menuitem"],input,select,a[href]';
   // Subtitle text has to stay on screen even while the controls are hidden.
   var CAPTION = '[class*="caption" i],[class*="subtitle" i],[class*="cue" i],[id*="caption" i],[id*="subtitle" i]';
+  // The site's "Next Episode" button pops up over the bottom right of the
+  // video about a minute and a half before an episode ends, fills up as it
+  // counts down, then moves on by itself. It stays on screen while the
+  // controls are hidden, and takes the highlight when it appears, so one OK
+  // plays on. Found by its text, since the site's class names change.
+  function isNextEpisode(el) {
+    return el.tagName === 'BUTTON' && /^\s*next episode\s*$/i.test(el.textContent || '');
+  }
+  function nextEpisodeButton() {
+    var buttons = document.querySelectorAll('button');
+    for (var i = 0; i < buttons.length; i++) if (isNextEpisode(buttons[i])) return buttons[i];
+    return null;
+  }
   var root = document.documentElement;
   var chromeStyle = document.createElement('style');
   chromeStyle.id = 'mkflix-tv-player-style';
@@ -271,10 +284,19 @@
     var v = video();
     if (!v) return;
     var vr = v.getBoundingClientRect();
+    // Its pop-up area can already be marked from an earlier pop-up in the
+    // same place, and hiding any container would hide the button with it.
+    var keep = nextEpisodeButton();
+    for (var a = keep; a; a = a.parentElement) a.removeAttribute('data-mkf-chrome');
     function mark(el) {
       if (el.hasAttribute('data-mkf-chrome') || /^(STYLE|SCRIPT|LINK|META)$/.test(el.tagName)) return;
       // Blendy Play's own cards (mkflix-player.js) are never player chrome.
       if (el.id && el.id.indexOf('mkflix') === 0) return;
+      if (keep && el === keep) return;
+      if (keep && el.contains(keep)) {
+        Array.prototype.forEach.call(el.children, mark);
+        return;
+      }
       if (!overlaps(el.getBoundingClientRect(), vr)) return;
       if (!(el.matches(INTERACTIVE) || el.querySelector(INTERACTIVE))) return;
       if (el.matches(CAPTION)) return;
@@ -354,10 +376,13 @@
     // 5. With the controls hidden, a key first brings them back. Only the
     // media keys also do their job; an OK or arrow press just reveals, so a
     // viewer can see what they're about to press.
+    // The exception is OK on the "Next Episode" button, which stays in view
+    // and highlighted while the controls are hidden: it plays on at once.
     if (playerOn()) {
       var hidden = root.classList.contains('mkf-chrome-hidden');
       showChrome();
-      if (hidden && !MEDIA_KEYS.test(key)) {
+      var nextEpisode = key === 'Enter' && current && document.contains(current) && isNextEpisode(current);
+      if (hidden && !MEDIA_KEYS.test(key) && !nextEpisode) {
         e.preventDefault(); e.stopImmediatePropagation();
         return;
       }
@@ -416,6 +441,18 @@
     }
   }
   setInterval(rememberPlace, 500);
+
+  // Highlight the "Next Episode" button once, when it appears (each episode
+  // gets a new one). Not while "Still watching?" holds playback: that card
+  // handles the remote itself.
+  var offeredNext = null;
+  function offerNextEpisode() {
+    var button = nextEpisodeButton();
+    if (!button || button === offeredNext || window.__mkflixHold || !usable(button)) return;
+    offeredNext = button;
+    highlight(button, 'down');
+  }
+
   new MutationObserver(function () {
     setViewport();
     // The player builds itself after the page shows, and the site moves
@@ -425,6 +462,7 @@
     if (playerOn()) {
       autostart();
       if (root.classList.contains('mkf-chrome-hidden')) markChrome();
+      offerNextEpisode();
     } else if (root.classList.contains('mkf-chrome-hidden')) {
       root.classList.remove('mkf-chrome-hidden');
       clearTimeout(hideTimer);
