@@ -647,13 +647,20 @@
     retryMode = mode;
     var offline = !status;
     var noNetwork = offline && navigator.onLine === false;
+    // A 2xx lands here only when its body wasn't our JSON. The backend
+    // never answers like that, so something between the device and us
+    // replied in its place: a Wi-Fi sign-in page, a network or DNS filter,
+    // a VPN or ad blocker, or the host's firewall challenge.
+    var foreignPage = status >= 200 && status < 300;
     document.getElementById("retry-msg").textContent = noNetwork
       ? "Your device isn't connected to the internet. Connect to Wi-Fi or mobile data, then try again."
       : offline
         ? "Your device couldn't connect to Blendy Play. Check your internet connection, then try again."
-        : "Blendy Play is having trouble on our side. It's not your connection. Please try again in a minute.";
+        : foreignPage
+          ? "Your network answered with a page that isn't from Blendy Play. A Wi-Fi sign-in page, a network filter, a VPN or an ad blocker can do this. Try another network, or turn off your VPN or ad blocker, then try again."
+          : "Blendy Play is having trouble on our side. It's not your connection. Please try again in a minute.";
     document.getElementById("retry-ref").textContent = "If this keeps happening, let us know and mention: " +
-      (noNetwork ? "offline" : offline ? "no response" : "error " + status) + ".";
+      (noNetwork ? "offline" : offline ? "no response" : foreignPage ? "unexpected page " + status : "error " + status) + ".";
     show("retry");
   }
 
