@@ -62,13 +62,54 @@
   button:focus-visible, a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
   .link { display: block; text-align: center; color: var(--cyan); font-size: 14px;
     margin-top: 16px; cursor: pointer; text-decoration: none; }
-  .plan { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  /* Phones: one plan per row, name and billing on the left, price on the right. */
+  .plan { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name price" "meta price";
+    align-items: center; column-gap: 12px; row-gap: 2px; font-family: inherit;
     width: 100%; padding: 15px 16px; margin-top: 12px; text-align: left;
     background: #141420; border: 1px solid var(--line); border-radius: 13px; color: var(--text); }
-  .plan:hover, .plan.sel { border-color: var(--magenta); }
-  .plan .name { font-weight: 600; font-size: 15px; }
-  .plan .meta { color: var(--muted); font-size: 12px; }
-  .plan .price { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .plan:hover { border-color: var(--magenta); }
+  /* The chosen plan: a magenta-to-red border over a faint tint of the same. */
+  .plan.sel { border-color: transparent;
+    background: linear-gradient(90deg, rgba(224,64,251,0.16), rgba(255,61,87,0.10)) padding-box,
+                linear-gradient(#141420, #141420) padding-box,
+                linear-gradient(90deg, var(--magenta), var(--red)) border-box;
+    box-shadow: 0 0 22px rgba(224,64,251,0.28); }
+  .plan .name { grid-area: name; font-weight: 600; font-size: 15px; }
+  .plan .meta { grid-area: meta; color: var(--muted); font-size: 12px; }
+  .plan .price { grid-area: price; font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .plan .cur { font-size: 0.72em; font-weight: 600; color: var(--muted); }
+  #plan-list .spin { grid-column: 1 / -1; }
+  /* Wider screens: the plans stand side by side, each a column with its name
+     and billing on top and the price below a rule. The card grows with the
+     number of plans (--plans, set when they load), up to a limit; past that
+     the grid wraps onto a second row instead of squeezing the cards. The form
+     under them keeps a phone-width column. Spacing is tighter than on the
+     other screens so the paywall fits a 1280x720 window without scrolling. */
+  @media (min-width: 640px) {
+    /* Its own rule: a WebView without :has() drops only this one. */
+    body:has(.card.wide) { padding-top: 16px; padding-bottom: 16px; }
+    .card.wide { padding-bottom: 16px; }
+    .card.wide { max-width: clamp(600px, calc(var(--plans, 3) * 172px + 48px), 960px); padding-top: 20px; }
+    .card.wide .logo { width: 52px; height: 52px; margin-bottom: 6px; }
+    .card.wide h1 { margin-top: 10px; }
+    .card.wide p.sub { margin-bottom: 0; }
+    #plan-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px; margin: 16px 0 4px; }
+    #plan-list .plan { grid-template-columns: 1fr; grid-template-areas: "name" "meta" "price";
+      align-content: start; justify-items: center; text-align: center; row-gap: 4px;
+      min-height: 128px; margin-top: 0; padding: 18px 14px 16px; border-radius: 15px; }
+    #plan-list .plan .name { font-size: 17px; }
+    #plan-list .plan .meta { font-size: 13px; }
+    #plan-list .plan .price { justify-self: stretch; align-self: end; font-size: 22px;
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .card.wide [data-view="plans"] > :not(h1):not(.sub):not(#plan-list) {
+      max-width: 420px; margin-left: auto; margin-right: auto; }
+    /* Inline-block by default, so they need block to centre. */
+    .card.wide [data-view="plans"] > input,
+    .card.wide [data-view="plans"] > button { display: block; }
+    .card.wide [data-view="plans"] > button { margin-top: 12px; }
+    .card.wide [data-view="plans"] > .link { margin-top: 12px; }
+  }
   .err { color: #ffb3bd; font-size: 13px; margin-top: 12px; text-align: center; min-height: 18px; }
   .spin { width: 34px; height: 34px; margin: 20px auto; border: 3px solid var(--line);
     border-top-color: var(--magenta); border-radius: 50%; animation: spin 0.9s linear infinite; }
@@ -538,6 +579,8 @@
     for (var i = 0; i < views.length; i++) {
       views[i].classList.toggle("hidden", views[i].getAttribute("data-view") !== name);
     }
+    // Only the paywall widens, to fit the plans side by side.
+    document.querySelector(".card").classList.toggle("wide", name === "plans");
     var back = document.getElementById("back-btn");
     if (back) back.classList.toggle("hidden", !(name === "plans" || name === "active" || name === "renew"));
     var first = document.querySelector('[data-view="' + name + '"] input, [data-view="' + name + '"] button');
@@ -1111,12 +1154,14 @@
     request("/plans").then(function (r) {
       if (!r.ok || !Array.isArray(r.data)) { list.innerHTML = ""; document.getElementById("pay-err").textContent = "Couldn't load plans."; return; }
       list.innerHTML = "";
+      // Sizes the wide paywall to the number of plans (see #plan-list's CSS).
+      document.querySelector(".card").style.setProperty("--plans", r.data.length);
       r.data.forEach(function (plan) {
         var b = document.createElement("button");
         b.className = "plan";
-        b.innerHTML = '<span><span class="name">' + esc(plan.name) + '</span><br>' +
-          '<span class="meta">' + esc(planMeta(plan)) + '</span></span>' +
-          '<span class="price">' + esc(plan.currency) + " " + esc(plan.price) + "</span>";
+        b.innerHTML = '<span class="name">' + esc(plan.name) + '</span>' +
+          '<span class="price"><span class="cur">' + esc(plan.currency) + '</span> ' + esc(plan.price) + '</span>' +
+          '<span class="meta">' + esc(planMeta(plan)) + '</span>';
         b.addEventListener("click", function () { selectPlan(plan, b); });
         list.appendChild(b);
       });
