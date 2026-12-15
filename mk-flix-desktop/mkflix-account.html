@@ -110,25 +110,57 @@
     .card.wide [data-view="plans"] > button { margin-top: 12px; }
     .card.wide [data-view="plans"] > .link { margin-top: 12px; }
   }
-  /* Home screen: one choice per mini app. Stacked on phones, side by side
-     on wider screens (.card.duo). */
-  .apps { display: grid; gap: 12px; margin: 18px 0 6px; }
-  button.app { display: grid; justify-items: start; align-content: start; gap: 4px;
-    margin: 0; padding: 18px 18px 16px; text-align: left; font-family: inherit; font-weight: 400;
-    background: #141420; border: 1px solid var(--line); border-radius: 15px; color: var(--text); }
-  button.app:hover:not(:disabled) { border-color: var(--magenta); }
-  button.app:disabled { opacity: 1; }
-  button.app:disabled > :not(.app-tag) { opacity: 0.5; }
-  .app svg { width: 28px; height: 28px; margin-bottom: 8px; color: var(--cyan); }
-  .app-name { font-size: 17px; font-weight: 600; }
-  .app-desc { font-size: 13px; color: var(--muted); }
-  .app-tag { margin-top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-    border: 1px solid var(--line); color: var(--muted); }
-  .app-tag.last { border-color: rgba(0,229,255,0.35); color: var(--cyan); }
+  /* Home screen: one tile per mini app, each a small poster of its world
+     drawn in line art (a pitch from above, a running film strip) in that
+     mini app's colour, with the name over it. Stacked on phones, side by
+     side on wider screens (.card.duo). The last opened one is lit. */
+  .apps { display: grid; gap: 12px; margin: 18px 0 4px; }
+  /* Plain rgba per tile, not color-mix(): older TV WebViews lack it. */
+  button.app { --accent: var(--cyan); --tint: #03161b;
+    --accent-line: rgba(0,229,255,.6); --accent-faint: rgba(0,229,255,.25); --accent-glow: rgba(0,229,255,.4);
+    position: relative; overflow: hidden; isolation: isolate;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+    min-height: 138px; margin: 0; padding: 16px 18px; text-align: left;
+    font-family: inherit; font-weight: 400; color: var(--text);
+    background: linear-gradient(160deg, var(--tint), #07070b 70%);
+    border: 1px solid var(--line); border-radius: 16px;
+    transition: border-color .2s, box-shadow .2s; }
+  button.app.movies { --accent: var(--magenta); --tint: #170a1d;
+    --accent-line: rgba(224,64,251,.6); --accent-faint: rgba(224,64,251,.25); --accent-glow: rgba(224,64,251,.4); }
+  .app .scene { position: absolute; z-index: -1; top: 0; right: 0; height: 100%; width: 78%;
+    color: var(--accent); opacity: .32; transition: opacity .2s; }
+  /* Keeps the name readable where the drawing runs under it. */
+  button.app::after { content: ""; position: absolute; z-index: -1; inset: 0;
+    background: linear-gradient(90deg, rgba(7,7,11,.92) 0%, rgba(7,7,11,.55) 45%, rgba(7,7,11,0) 75%); }
+  .app-name { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+  .app-desc { margin-top: 3px; font-size: 13px; color: var(--muted); }
+  .app-tag { position: absolute; top: 14px; left: 18px; display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: rgba(0,0,0,.55); border: 1px solid var(--line); color: var(--muted); }
+  .app-tag.last { border-color: var(--accent-line); color: var(--accent); }
+  .app-tag.last::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  /* Lit: the one opened last, and whichever the pointer or remote is on. */
+  button.app.lit, button.app:hover:not(:disabled), button.app:focus-visible {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 1px var(--accent-faint), 0 12px 40px -12px var(--accent-glow); }
+  button.app.lit .scene, button.app:hover:not(:disabled) .scene, button.app:focus-visible .scene { opacity: .6; }
+  button.app:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button.app:disabled { opacity: 1; cursor: default; }
+  button.app:disabled .scene { filter: grayscale(1); opacity: .18; }
+  button.app:disabled .app-name, button.app:disabled .app-desc { opacity: .55; }
+  .home-links { display: flex; justify-content: center; gap: 28px; margin-top: 14px; }
+  .home-links .link { margin: 0; }
   @media (min-width: 640px) {
-    .card.duo { max-width: 600px; }
-    .card.duo .apps { grid-template-columns: 1fr 1fr; }
-    .card.duo button.app { min-height: 168px; padding: 22px 20px 18px; }
+    .card.duo { max-width: 720px; }
+    .card.duo .apps { grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card.duo button.app { min-height: 236px; padding: 22px 22px 20px; }
+    .card.duo .app .scene { width: 100%; height: 78%; }
+    .card.duo button.app::after { background: linear-gradient(0deg, rgba(7,7,11,.95) 0%, rgba(7,7,11,.6) 38%, rgba(7,7,11,0) 70%); }
+    .card.duo .app-name { font-size: 24px; }
+    .card.duo .app-tag { top: 18px; left: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.app, .app .scene { transition: none; }
   }
   .err { color: #ffb3bd; font-size: 13px; margin-top: 12px; text-align: center; min-height: 18px; }
   .spin { width: 34px; height: 34px; margin: 20px auto; border: 3px solid var(--line);
@@ -329,22 +361,44 @@
         subscription. Subscribe to watch.</div>
       <div class="apps">
         <button class="app" id="app-football" type="button" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5l4.3 3.1-1.6 5H9.3l-1.6-5z"></path><path d="M12 7.5V2.5M16.3 10.6l4.7-1.6M14.7 15.6l2.9 4.1M9.3 15.6l-2.9 4.1M7.7 10.6L3 9"></path></svg>
-          <span class="app-name">Football matches</span>
-          <span class="app-desc">Live and upcoming games</span>
+          <svg class="scene pitch" viewBox="0 0 230 150" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <rect x="20" y="14" width="190" height="122" rx="2"></rect>
+            <path d="M115 14v122"></path>
+            <circle cx="115" cy="75" r="20"></circle>
+            <circle cx="115" cy="75" r="2" fill="currentColor"></circle>
+            <path d="M20 44h30v62H20M20 60h11v30H20M210 44h-30v62h30M210 60h-11v30h11"></path>
+            <path d="M50 64a12 12 0 0 1 0 22M180 64a12 12 0 0 0 0 22"></path>
+            <circle cx="150" cy="52" r="5" fill="currentColor" stroke="none"></circle>
+          </svg>
           <span class="app-tag" id="football-soon">Coming soon</span>
           <span class="app-tag last hidden" id="football-last">Last opened</span>
+          <span class="app-name">Football matches</span>
+          <span class="app-desc">Live and upcoming games</span>
         </button>
-        <button class="app" id="app-movies" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"></path></svg>
+        <button class="app movies" id="app-movies" type="button">
+          <svg class="scene" viewBox="0 0 220 150" preserveAspectRatio="xMaxYMid slice" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <g transform="rotate(-14 120 75)">
+              <rect x="-10" y="42" width="260" height="66" rx="3"></rect>
+              <path d="M-10 54h260M-10 96h260"></path>
+              <path d="M2 46h6v4H2zM22 46h6v4h-6zM42 46h6v4h-6zM62 46h6v4h-6zM82 46h6v4h-6zM102 46h6v4h-6zM122 46h6v4h-6zM142 46h6v4h-6zM162 46h6v4h-6zM182 46h6v4h-6zM202 46h6v4h-6zM222 46h6v4h-6z"></path>
+              <path d="M2 100h6v4H2zM22 100h6v4h-6zM42 100h6v4h-6zM62 100h6v4h-6zM82 100h6v4h-6zM102 100h6v4h-6zM122 100h6v4h-6zM142 100h6v4h-6zM162 100h6v4h-6zM182 100h6v4h-6zM202 100h6v4h-6zM222 100h6v4h-6z"></path>
+              <rect x="20" y="60" width="50" height="30" rx="2"></rect>
+              <rect x="80" y="60" width="50" height="30" rx="2"></rect>
+              <rect x="140" y="60" width="50" height="30" rx="2"></rect>
+              <path d="M150 84l10-12 8 8 6-5 8 9" stroke-linejoin="round"></path>
+              <path d="M100 68v14l11-7z" fill="currentColor" stroke="none"></path>
+            </g>
+          </svg>
+          <span class="app-tag last hidden" id="movies-last">Last opened</span>
           <span class="app-name">Movies and shows</span>
           <span class="app-desc">Films and series</span>
-          <span class="app-tag last hidden" id="movies-last">Last opened</span>
         </button>
       </div>
       <button id="home-subscribe" class="hidden">Subscribe</button>
-      <a class="link" id="home-subscription">My Subscription</a>
-      <a class="link" id="logout-3">Sign out</a>
+      <div class="home-links">
+        <a class="link" id="home-subscription">My Subscription</a>
+        <a class="link" id="logout-3">Sign out</a>
+      </div>
     </section>
 
     <!-- one-tap renew: the plan last paid for, from the number last used
@@ -702,6 +756,8 @@
     var last = lastMiniApp();
     document.getElementById("movies-last").classList.toggle("hidden", last !== "movies");
     document.getElementById("football-last").classList.toggle("hidden", !CAN_FOOTBALL || last !== "football");
+    document.getElementById("app-movies").classList.toggle("lit", last === "movies");
+    document.getElementById("app-football").classList.toggle("lit", CAN_FOOTBALL && last === "football");
     show("home");
     var focusId = CAN_FOOTBALL && last === "football" ? "app-football" : "app-movies";
     try { document.getElementById(focusId).focus(); } catch (e) {}
