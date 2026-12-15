@@ -92,6 +92,9 @@ public class MainActivity extends Activity {
     // active subscription and sends the WebView to HOME_URL itself once the user
     // is signed in and subscribed; otherwise it handles sign-in and payment.
     private static final String ACCOUNT_PAGE = "file:///android_asset/mkflix-account.html";
+    /** Intent extra from FootballActivity: where the gate opens (#home,
+     * #open=movies, #paywall&return=football:<id>). */
+    static final String EXTRA_GATE = "gate";
 
     // Page currently being opened, to tell a page's own SSL failure from a
     // failing image or ad on it (onReceivedSslError doesn't say which).
@@ -521,6 +524,12 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                // The gate opened to switch mini apps (gateUrl): forget the
+                // site behind it, so Back on the home screen leaves the app.
+                if (clearHistoryOnGate && url != null && url.startsWith(ACCOUNT_PAGE)) {
+                    clearHistoryOnGate = false;
+                    view.clearHistory();
+                }
                 // Hand over from the splash. The gate takes it down itself when
                 // it shows a screen (hideSplash), and keeps it while it checks
                 // the account and hands over to the site. The site keeps it
@@ -700,7 +709,45 @@ public class MainActivity extends Activity {
         } else if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(ACCOUNT_PAGE);
+            webView.loadUrl(gateUrl(getIntent() == null ? null : getIntent().getStringExtra(EXTRA_GATE)));
+        }
+    }
+
+    /** Football finished and sends the gate somewhere (FootballActivity.toGate). */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String hash = intent == null ? null : intent.getStringExtra(EXTRA_GATE);
+        if (hash != null && webView != null) webView.loadUrl(gateUrl(hash));
+    }
+
+    /**
+     * The gate, opened at `hash`. The page under Football is usually the gate
+     * already, and a load that differs only after '#' wouldn't reload it, so
+     * the gate wouldn't run: a fresh query makes it a full load.
+     */
+    private String gateUrl(String hash) {
+        if (hash == null || hash.isEmpty()) return ACCOUNT_PAGE;
+        clearHistoryOnGate = true;
+        return ACCOUNT_PAGE + "?at=" + System.currentTimeMillis() + "#" + hash;
+    }
+
+    /** Set by gateUrl: the next gate load starts a fresh history. */
+    private volatile boolean clearHistoryOnGate;
+
+    /** The home screen's Football choice (only from the gate). */
+    private void openFootball(String matchId) {
+        Intent i = new Intent(this, FootballActivity.class);
+        if (matchId != null && !matchId.isEmpty()) i.putExtra(FootballActivity.EXTRA_MATCH, matchId);
+        startActivity(i);
+    }
+
+    /** Whether this build carries the Football UI (sync-football.sh was run). */
+    private boolean hasFootball() {
+        try (InputStream in = getAssets().open(FootballActivity.ASSET_INDEX)) {
+            return true;
+        } catch (java.io.IOException e) {
+            return false;
         }
     }
 
@@ -1379,7 +1426,23 @@ public class MainActivity extends Activity {
             chromeClient.onHideCustomView();
         } else if (webView != null && isErrorPage(webView.getUrl())) {
             backFromErrorPage();
-        } else if (webView != null && webView.canGoBack()) {
+        } else if (webView != null && onGate()) {
+            // The gate's own back arrow, where it shows one (the paywall, the
+            // renew and subscription pages), knows where Back leads: back to
+            // Football's match, the home screen or the site.
+            webView.evaluateJavascript(GATE_BACK_JS, handled -> {
+                if (!"true".equals(handled)) backInHistory();
+            });
+        } else {
+            backInHistory();
+        }
+    }
+
+    private static final String GATE_BACK_JS = "(function(){var b=document.getElementById('back-btn');"
+            + "if(b&&!b.classList.contains('hidden')){b.click();return true}return false})()";
+
+    private void backInHistory() {
+        if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
@@ -2236,6 +2299,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isSubscribed() {
             return subscription.isActive();
+        }
+
+        // The Football mini app (FootballActivity); only the gate may open it.
+        @JavascriptInterface
+        public void openFootball(String matchId) {
+            if (onGate()) {
+                runOnUiThread(() -> MainActivity.this.openFootball(matchId));
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasFootball() {
+            return MainActivity.this.hasFootball();
         }
 
         @JavascriptInterface

@@ -53,6 +53,13 @@ if [ ! -f "$KEYSTORE" ]; then
     -dname "CN=Android Debug,O=Android,C=US"
 fi
 
+# The Football mini app's UI, from the blendy-sports repo next to this one.
+# SKIP_FOOTBALL_SYNC=1 keeps the copy already in assets/football.
+if [ "${SKIP_FOOTBALL_SYNC:-}" != "1" ]; then
+  echo "==> sync the Football mini app"
+  "$PROJ/sync-football.sh"
+fi
+
 echo "==> aapt2 compile (resources)"
 "$BT/aapt2" compile --dir "$SRC/res" -o "$OUT/compiled_res.zip"
 

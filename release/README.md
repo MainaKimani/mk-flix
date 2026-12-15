@@ -52,9 +52,9 @@ hold the manifest's public key, and Android remembers the APK's signer.
      JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./build-apk.sh
    cd ../mk-flix-desktop && npm run dist-win && npm run dist-linux
    ```
-   Both desktop builds first copy the Football mini app's UI from the
-   blendy-sports repo (`sync-football.sh`), so check that repo is on the
-   commit you mean to ship.
+   The APK and both desktop builds first copy the Football mini app's UI
+   from the blendy-sports repo (`sync-football.sh`), so check that repo is
+   on the commit you mean to ship.
    `dist-win` builds the Windows installer and needs Wine on Linux,
    including its 32-bit part (`wine32`). If that can't be installed, build
    it in a container instead (see "Windows without wine32" below).

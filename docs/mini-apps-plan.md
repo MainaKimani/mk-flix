@@ -155,11 +155,20 @@ its own preferences). So they never share a web contents:
   the player WebView under it, the D-pad and remote key forwarding, TV
   overscan. Sports' updater code is not ported: Blendy Play's updater covers
   the whole app.
-- Sports' web build is copied into `assets/football/` by a script like
-  `sync-web.sh`, run as part of Blendy Play's build.
-- The gate opens it with an intent. Back at Football's root, or "Home" in the
-  rail, finishes the activity and the gate shows `home`. "Movies and shows"
-  finishes it with `#open=movies`.
+- Sports' web build is copied into `assets/football/` (git-ignored) by
+  `mk-flix-app/sync-football.sh`, which reuses the desktop's sync.
+  `build-apk.sh` runs it first; `SKIP_FOOTBALL_SYNC=1` keeps the copy.
+- The gate opens it with an intent (`MKFlixNative.openFootball`). Leaving
+  Football finishes the activity and brings `MainActivity` back with the
+  gate's hash as an intent extra: Back at Football's root and the rail's
+  logo give `home`, "Movies and shows" `open=movies`, a padlocked stream
+  `paywall&return=football:<id>`. The gate loads with a fresh `?at=` query
+  so a hash-only change still reloads it, and a gate switch clears the
+  WebView's history so Back on the home screen leaves the app.
+- The player WebView refuses to open without the cached subscription answer
+  in `MainActivity`'s preferences, whatever the UI asks.
+- Back on a gate screen with a back arrow uses it, so Back on the paywall
+  opened from a match returns to that match.
 - Football has its own activity because its two WebViews would add work to
   the Movies WebView, which already stutters on some TCL TVs. Movies'
   activity is unchanged.
@@ -204,6 +213,7 @@ answers for the account.
 3. **Desktop host.** The Football view, IPC for subscription, paywall and
    switching, packaging Sports' built UI.
 4. **Android host.** `FootballActivity`, assets, intents and Back, TV.
+   Done.
 5. **Switching inside Movies.** "Football matches" and "Home" in
    `mkflix-menu.js`, Back at cinejoy's root opens home.
 6. **Terms and release.** New Terms version, Blendy Play 1.8.0 on all

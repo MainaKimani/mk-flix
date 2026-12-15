@@ -43,6 +43,17 @@
             </intent-filter>
         </activity>
 
+        <!-- The Football mini app (Blendy Sports' UI), opened from the gate's
+             home screen. Not exported: only MainActivity starts it. Its own
+             picture-in-picture, and configChanges so rotating or shrinking
+             doesn't reload the UI and stop the stream. -->
+        <activity
+            android:name=".FootballActivity"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />
+
     </application>
 
 </manifest>

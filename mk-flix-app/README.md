@@ -107,6 +107,11 @@ APK, and hands it to Android's installer; see `../release/README.md`).
   subscription page — status, plan and expiry for a subscriber, or the plans to
   subscribe for everyone else. This is the way back to payments for someone who
   chose to browse without subscribing.
+- **Football mini app**: `FootballActivity` hosts the Football UI (from the
+  blendy-sports repo, copied into the git-ignored `assets/football/` by
+  `sync-football.sh`) over a player WebView. The gate's home screen opens it;
+  leaving it sends `MainActivity`'s gate to the home screen, Movies or the
+  paywall. See `docs/mini-apps-plan.md`.
 - **Locked posters**: `assets/mkflix-lock.js` puts a small golden padlock on the
   bottom-right of each show/movie poster while there's no active subscription —
   a hint that the content won't play (the enforcer does the actual blocking).
@@ -140,6 +145,11 @@ gradle assembleRelease   # app/build/outputs/apk/release/app-release.apk
 
 `build-apk.sh` builds a debug APK with the SDK tools directly, without
 Gradle. It reads the package name and version from `app/build.gradle.kts`.
+It runs `sync-football.sh` first, which builds the Football UI from the
+blendy-sports repo next to this one (`SKIP_FOOTBALL_SYNC=1` keeps the copy
+already in `assets/football/`). Gradle doesn't: run `./sync-football.sh`
+before a Gradle build, or the APK ships without Football and the home
+screen shows it as "Coming soon".
 
 ### Signed release builds
 
