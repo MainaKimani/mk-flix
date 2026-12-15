@@ -218,7 +218,8 @@ answers for the account.
    "Home" in `mkflix-menu.js`'s Settings items, Back at cinejoy's root
    opens home. Done.
 6. **Terms and release.** New Terms version, Blendy Play 1.8.0 on all
-   platforms.
+   platforms. Built 2026-12-15 (optional, minimum 1.7.2); the Terms
+   `2026-12-15.1` are published in the admin before the upload.
 
 ## Testing
 

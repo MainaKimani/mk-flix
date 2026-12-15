@@ -25,8 +25,8 @@ android {
         applicationId = "com.mainakimani.blendyplay"
         minSdk = 24
         targetSdk = 34
-        versionCode = 174
-        versionName = "1.7.4"
+        versionCode = 180
+        versionName = "1.8.0"
     }
 
     signingConfigs {
