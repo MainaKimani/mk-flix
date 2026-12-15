@@ -989,7 +989,7 @@
     var rows = [];
     if (sub.plan) {
       rows.push(["Plan", esc(sub.plan.name) +
-        (sub.plan.price ? " \u2014 " + esc(sub.plan.currency) + " " + esc(sub.plan.price) : "")]);
+        (sub.plan.price ? " \u2014 " + esc(money(sub.plan.currency, sub.plan.price)) : "")]);
     }
     rows.push(["Status", statusText]);
     if (end) {
@@ -1160,7 +1160,7 @@
         var b = document.createElement("button");
         b.className = "plan";
         b.innerHTML = '<span class="name">' + esc(plan.name) + '</span>' +
-          '<span class="price"><span class="cur">' + esc(plan.currency) + '</span> ' + esc(plan.price) + '</span>' +
+          '<span class="price"><span class="cur">' + esc(plan.currency) + '</span> ' + esc(amount(plan.price)) + '</span>' +
           '<span class="meta">' + esc(planMeta(plan)) + '</span>';
         b.addEventListener("click", function () { selectPlan(plan, b); });
         list.appendChild(b);
@@ -1289,9 +1289,14 @@
     return "Your " + name + "plan ends " + whenText(periodEnd(sub)) + ". Renew now and the new time is added on top.";
   }
   // "KES 149", without ".00".
-  function money(currency, price) {
+  // A price without ".00": "149.00" shows as 149. A price with real cents
+  // ("149.50") keeps them.
+  function amount(price) {
     var n = Number(price);
-    return currency + " " + (isFinite(n) && n === Math.floor(n) ? String(n) : String(price));
+    return isFinite(n) && n === Math.floor(n) ? String(n) : String(price);
+  }
+  function money(currency, price) {
+    return currency + " " + amount(price);
   }
   function renewLabel(renew) {
     return "Renew " + renew.plan.name + " \u2014 " + money(renew.plan.currency, renew.plan.price);
