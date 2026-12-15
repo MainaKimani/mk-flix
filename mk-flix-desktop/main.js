@@ -5,7 +5,7 @@ const os = require('os');
 const crypto = require('crypto');
 
 const HOME_URL = 'https://cinejoy.pk/';
-const APP_TITLE = 'Blendy Play: Powered by CineJoy';
+const APP_TITLE = 'Blendy Play';
 
 // ---- Built-in ad/tracker blocker (same host list as the Android app) ----
 const adHosts = new Set();

@@ -44,7 +44,7 @@
     box.appendChild(logo);
     var name = document.createElement('div');
     name.className = 'mkf-name';
-    name.textContent = 'Blendy Play: Powered by CineJoy';
+    name.textContent = 'Blendy Play';
     box.appendChild(name);
     return box;
   }
