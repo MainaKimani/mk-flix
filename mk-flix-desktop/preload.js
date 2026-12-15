@@ -31,6 +31,9 @@ contextBridge.exposeInMainWorld('MKFlixNative', {
   isSubscribed: () => ipcRenderer.sendSync('mkflix:is-subscribed'),
   openPaywall: () => ipcRenderer.send('mkflix:open-paywall'),
   openSubscription: () => ipcRenderer.send('mkflix:open-subscription'),
+  // The home screen's Football choice (football.js); only the gate may.
+  openFootball: (matchId) => ipcRenderer.send('mkflix:open-football', String(matchId || '')),
+  hasFootball: () => ipcRenderer.sendSync('mkflix:has-football') === true,
   // Version and platform, sent to the backend as X-App-Version / X-App-Platform.
   getAppVersion: () => appInfo().version,
   getPlatform: () => appInfo().platform,

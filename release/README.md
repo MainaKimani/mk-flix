@@ -52,6 +52,9 @@ hold the manifest's public key, and Android remembers the APK's signer.
      JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./build-apk.sh
    cd ../mk-flix-desktop && npm run dist-win && npm run dist-linux
    ```
+   Both desktop builds first copy the Football mini app's UI from the
+   blendy-sports repo (`sync-football.sh`), so check that repo is on the
+   commit you mean to ship.
    `dist-win` builds the Windows installer and needs Wine on Linux,
    including its 32-bit part (`wine32`). If that can't be installed, build
    it in a container instead (see "Windows without wine32" below).
@@ -103,8 +106,12 @@ library than Ubuntu's 32-bit one; apt then offers to remove half the desktop.
 Don't accept that. Build in electron-builder's own image instead (about 5 GB
 of disk, downloaded once), with podman or docker:
 
+Run `./sync-football.sh` first: the container only packages, and the
+Football mini app's UI comes from the blendy-sports repo next to this one.
+
 ```sh
 cd mk-flix-desktop
+./sync-football.sh
 podman run --rm -v "$PWD":/project:Z \
   -v ~/.cache/electron:/root/.cache/electron:Z \
   -v ~/.cache/electron-builder:/root/.cache/electron-builder:Z \

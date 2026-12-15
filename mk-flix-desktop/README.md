@@ -83,6 +83,7 @@ Node built into Electron.
 
 ```sh
 npm install
+npm run sync-football   # copy the Football mini app's UI from ../../blendy-sports
 npm start               # run locally
 npm run dist-win        # build dist/Blendy-Play-Setup-<version>.exe
 npm run dist-linux      # build dist/Blendy-Play_<version>_amd64.deb

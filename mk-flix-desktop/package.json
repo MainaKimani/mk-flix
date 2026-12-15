@@ -15,8 +15,9 @@
   },
   "scripts": {
     "start": "electron .",
-    "dist-win": "electron-builder --win nsis --x64",
-    "dist-linux": "electron-builder --linux deb"
+    "sync-football": "./sync-football.sh",
+    "dist-win": "./sync-football.sh && electron-builder --win nsis --x64",
+    "dist-linux": "./sync-football.sh && electron-builder --linux deb"
   },
   "build": {
     "appId": "com.mainakimani.blendyplay",
@@ -40,6 +41,9 @@
       "mkflix-pip.js",
       "mkflix-cinejoy.js",
       "mkflix-config.json",
+      "football.js",
+      "football-preload.js",
+      "football/**",
       "package.json"
     ],
     "directories": {

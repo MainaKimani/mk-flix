@@ -320,8 +320,9 @@
     </section>
 
     <!-- home: pick a mini app. Only inside the apps (window.MKFlixNative);
-         the browser extension goes straight to the site. Football isn't
-         built yet: its choice is shown, disabled, as coming soon. -->
+         the browser extension goes straight to the site. Football needs the
+         app to host it (MKFlixNative.openFootball); where it can't yet, its
+         choice is shown, disabled, as coming soon. -->
     <section data-view="home" class="hidden">
       <h1>What do you want to watch?</h1>
       <div class="note hidden" id="home-note" role="status">You can look around without a
@@ -331,7 +332,8 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5l4.3 3.1-1.6 5H9.3l-1.6-5z"></path><path d="M12 7.5V2.5M16.3 10.6l4.7-1.6M14.7 15.6l2.9 4.1M9.3 15.6l-2.9 4.1M7.7 10.6L3 9"></path></svg>
           <span class="app-name">Football matches</span>
           <span class="app-desc">Live and upcoming games</span>
-          <span class="app-tag">Coming soon</span>
+          <span class="app-tag" id="football-soon">Coming soon</span>
+          <span class="app-tag last hidden" id="football-last">Last opened</span>
         </button>
         <button class="app" id="app-movies" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"></path></svg>
@@ -651,6 +653,7 @@
     var view = currentView();
     if (view === "plans" && paywallReturn === "subscription") checkAccess("subscription");
     else if (view === "renew" && renewReturn === "subscription") checkAccess("subscription");
+    else if ((view === "plans" && paywallReturn === "football") || (view === "renew" && renewReturn === "football")) openFootball();
     else if (fromHome) checkAccess("home");
     else gotoSite();
   }
@@ -674,9 +677,16 @@
   // subscription page, so Back returns to the home screen, not the site.
   var fromHome = false;
   function lastMiniApp() { try { return localStorage.getItem(LAST_KEY); } catch (e) { return null; } }
+  var CAN_FOOTBALL = false;
+  try {
+    var NB = window.MKFlixNative;
+    CAN_FOOTBALL = !!(NB && NB.openFootball && (!NB.hasFootball || NB.hasFootball()));
+  } catch (e) {}
   function enterSite() {
     if (!HAS_HOME) { gotoSite(); return; }
-    if (lastMiniApp() === "movies") gotoSite();
+    var last = lastMiniApp();
+    if (last === "movies") gotoSite();
+    else if (last === "football" && CAN_FOOTBALL) openFootball();
     else showHome(true);
   }
   // "Browse without subscribing".
@@ -687,13 +697,26 @@
     fromHome = false;
     document.getElementById("home-note").classList.toggle("hidden", !!active);
     document.getElementById("home-subscribe").classList.toggle("hidden", !!active);
-    document.getElementById("movies-last").classList.toggle("hidden", lastMiniApp() !== "movies");
+    var last = lastMiniApp();
+    document.getElementById("movies-last").classList.toggle("hidden", last !== "movies");
+    document.getElementById("football-last").classList.toggle("hidden", !CAN_FOOTBALL || last !== "football");
     show("home");
-    try { document.getElementById("app-movies").focus(); } catch (e) {}
+    var focusId = CAN_FOOTBALL && last === "football" ? "app-football" : "app-movies";
+    try { document.getElementById(focusId).focus(); } catch (e) {}
   }
   function openMovies() {
     try { localStorage.setItem(LAST_KEY, "movies"); } catch (e) {}
     gotoSite();
+  }
+  // The app lays Football over this page, under its splash, which Football
+  // takes down once it has data. With a subscription or without: Football
+  // shows padlocks and sends a play here (#paywall) when there's none.
+  function openFootball() {
+    if (!CAN_FOOTBALL) { showHome(false); return; }
+    try { localStorage.setItem(LAST_KEY, "football"); } catch (e) {}
+    show("loading");
+    nativeSplash(true);
+    window.MKFlixNative.openFootball(footballMatch);
   }
 
   // --- Flow ----------------------------------------------------------------
@@ -702,9 +725,20 @@
   //                  without a subscription, the paywall says why.
   //   "subscription" (the "My Subscription" menu, after a payment): the
   //                  subscription page.
-  //   "home"         (Back from a page opened on the home screen): the home
-  //                  screen, with or without a subscription.
-  var entryMode = location.hash.indexOf("#subscription") === 0 ? "subscription" : "launch";
+  //   "home"         (Back from a page opened on the home screen, or Home in
+  //                  Football): the home screen, with or without a subscription.
+  //   "movies"       (Football's switch to Movies): the site, subscribed or not.
+  //   "paywall"      (a blocked play in Football): the paywall, or Football
+  //                  again if the subscription is active after all.
+  var entryHash = location.hash;
+  var entryMode = entryHash.indexOf("#subscription") === 0 ? "subscription"
+    : entryHash === "#home" ? "home"
+    : entryHash === "#open=movies" ? "movies"
+    : entryHash.indexOf("#paywall") === 0 ? "paywall"
+    : "launch";
+  // The match a blocked Football play came from (#paywall&return=football:<id>):
+  // after paying, or Back, Football reopens on it.
+  var footballMatch = (/[#&]return=football:([A-Za-z0-9_-]+)/.exec(entryHash) || [])[1] || "";
   // Back from CineJoy's create panel because CineJoy refused for now (too
   // many new accounts from this network): say so once, on the next page.
   var codeBusy = location.hash === "#subscription-busy";
@@ -734,6 +768,12 @@
         syncCinejoy().then(function () {
           if (mode === "home") {
             showHome(sub.active);
+          } else if (mode === "movies") {
+            openMovies();
+          } else if (mode === "paywall") {
+            if (sub.active) enterSite();
+            else if (sub.renew) showRenew(sub.renew, "football", inactiveNotice(sub));
+            else { showPaywall(inactiveNotice(sub)); paywallReturn = "football"; }
           } else if (mode === "subscription") {
             if (sub.active || (sub.status && sub.status !== "NONE")) showSubscription(sub);
             else showPaywall(inactiveNotice(sub));
@@ -1452,7 +1492,7 @@
   function changeRenew() {
     var from = renewReturn;
     showPaywall();
-    paywallReturn = from === "subscription" ? "subscription" : "site";
+    paywallReturn = from === "subscription" || from === "football" ? from : "site";
   }
 
   // The reminder at app start: once per app start (the gate reloads whenever
@@ -1630,6 +1670,11 @@
   document.getElementById("pay-btn").addEventListener("click", pay);
   document.getElementById("browse-btn").addEventListener("click", browse);
   document.getElementById("app-movies").addEventListener("click", openMovies);
+  document.getElementById("app-football").addEventListener("click", openFootball);
+  if (CAN_FOOTBALL) {
+    document.getElementById("app-football").disabled = false;
+    document.getElementById("football-soon").classList.add("hidden");
+  }
   document.getElementById("home-subscribe").addEventListener("click", function () {
     showPaywall(); fromHome = true;
   });

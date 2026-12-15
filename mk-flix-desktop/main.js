@@ -143,6 +143,7 @@ ipcMain.on('mkflix:api-base', (event) => {
 // The manifest URL can be pointed at a test server with MKFLIX_UPDATE_URL or
 // `updateUrl` in mkflix-config.json; otherwise it's the release server.
 const updater = require('./updater');
+const { setUpFootball } = require('./football');
 function configuredUpdateUrl() {
   if (process.env.MKFLIX_UPDATE_URL) return process.env.MKFLIX_UPDATE_URL.trim();
   try {
@@ -305,6 +306,7 @@ async function refreshSubscription() {
       subscribed = false;
       cinejoySignOut();
       for (const win of BrowserWindow.getAllWindows()) {
+        football.close(win);
         win.loadFile(path.join(__dirname, 'mkflix-account.html'));
       }
     }
@@ -436,6 +438,23 @@ ipcMain.on('mkflix:cj-created', (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win) win.loadFile(path.join(__dirname, 'mkflix-account.html'), { hash: 'subscription' });
 });
+// ---- Football mini app (football.js) ----
+const GATE = path.join(__dirname, 'mkflix-account.html');
+const football = setUpFootball({
+  isSubscribed: () => subscribed,
+  // The window's page is usually the gate already (under Football), and a
+  // load that differs only after '#' wouldn't reload it, so the gate
+  // wouldn't run again: a fresh query makes it a full load.
+  loadGate: (win, hash) => win.loadFile(GATE, { hash: hash || '', query: { at: String(Date.now()) } }),
+  dismissSplash: (win) => dismissSplash(win),
+});
+// The gate's Football choice. `matchId` reopens a match after paying for it.
+ipcMain.on('mkflix:open-football', (event, matchId) => {
+  if (!fromGate(event)) return;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && event.sender === win.webContents) football.open(win, String(matchId || ''));
+});
+
 ipcMain.on('mkflix:refresh-subscription', () => { refreshSubscription(); });
 ipcMain.on('mkflix:is-subscribed', (event) => { event.returnValue = subscribed; });
 ipcMain.on('mkflix:open-paywall', (event) => {
@@ -461,6 +480,9 @@ function isWatchUrl(url) {
 // windows cinejoy.pk itself opens. Setting them on the main window alone
 // would leave those popups free to open anything.
 app.on('web-contents-created', (_event, contents) => {
+  // Football's player webviews follow football.js's rules only. (Only
+  // Football's view may create webviews: no other page has webviewTag.)
+  if (contents.getType() === 'webview') return;
   contents.on('dom-ready', () => {
     const host = hostOf(contents.getURL());
     if (host && isCineJoy(host)) {
@@ -486,9 +508,12 @@ app.on('web-contents-created', (_event, contents) => {
     });
   });
   contents.setWindowOpenHandler(popupPolicy);
-  contents.on('will-navigate', guardNavigation);
+  // Football's view (marked just after it's created) has its own rules.
+  contents.on('will-navigate', (event) => {
+    if (!football.owns(contents)) guardNavigation(event);
+  });
   contents.on('will-redirect', (event) => {
-    if (event.isMainFrame) guardNavigation(event);
+    if (event.isMainFrame && !football.owns(contents)) guardNavigation(event);
   });
 });
 
@@ -590,8 +615,9 @@ function showSplash(win, minMs) {
         win.removeListener('resize', fit);
         win.contentView.removeChildView(splash);
         closeSplash();
-        // Give the page keyboard focus, which the splash may have held.
-        win.webContents.focus();
+        // Give the page keyboard focus, which the splash may have held:
+        // Football's view when it's open, the window's page otherwise.
+        (football.contentsOf(win) || win.webContents).focus();
       }, SPLASH_FADE_MS);
     }, wait);
   };

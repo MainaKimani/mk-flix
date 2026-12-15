@@ -1,6 +1,8 @@
 # Node / Electron
 node_modules/
 mk-flix-desktop/dist/
+# Football's UI, copied from the blendy-sports repo by sync-football.sh
+mk-flix-desktop/football/
 
 # Android / Gradle build output
 .gradle/

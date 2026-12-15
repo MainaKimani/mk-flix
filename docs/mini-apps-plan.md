@@ -116,7 +116,9 @@ updater, splash, signing key and release channel.
 - "Last opened" is stored by the gate in `localStorage` (`blendy.lastMiniApp`),
   next to the session it already keeps there. The gate is its only writer:
   switching from inside a mini app goes through the gate with the target in
-  the hash (`#open=football`, `#home`), so the choice is saved in one place.
+  the hash (`#open=movies`, `#home`), so the choice is saved in one place.
+  The app loads the gate with a fresh query too (`?at=<time>`): a load that
+  differs only after `#` wouldn't reload the page, and the gate wouldn't run.
 - Launch rules from the table above replace `enterSite()` in `checkAccess`.
   "Browse without subscribing" shows `home` instead of going to cinejoy.pk.
 - The subscription page's "Continue" (after paying) opens the last mini app.
@@ -130,16 +132,22 @@ Movies and Football need different web preferences: Football needs
 (a third-party page that can create `<webview>`s could load anything with
 its own preferences). So they never share a web contents:
 
-- The main window becomes a `BaseWindow` with one `WebContentsView` at a time:
-  the gate/Movies view (today's preferences and `preload.js`), or the
-  Football view (`webviewTag: true`, Sports' preload adapted).
-- Switching destroys the old view and creates the new one, so a closing
-  Football view also stops its stream. The window, its size, fullscreen
-  state, splash, updater and crash recovery stay with the window.
-- Football's UI is loaded from Sports' built `dist/`, copied into the app at
-  build time (an `extraResources` folder), not served from the network.
-- Sports' blocked-host list and the `persist:source` partition come along
-  unchanged; cinejoy's ad blocking stays on cinejoy's session only.
+- Built: `football.js`. The window keeps its page (the gate, then Movies).
+  Football is a `WebContentsView` laid over it, as the splash already is,
+  with `webviewTag: true` and `football-preload.js`; the window's own page
+  never gets `webviewTag`. Opening Football leaves the gate underneath;
+  leaving closes the view (which stops its stream) and loads the gate with
+  the destination. The window, its size, splash, updater and Movies' code
+  stay as they were.
+- Football's UI is copied from the blendy-sports repo into
+  `mk-flix-desktop/football/` by `sync-football.sh` (git-ignored, packaged
+  with the app), not served from the network. Without it the home screen
+  shows Football as coming soon.
+- Football's own sessions: `persist:football` for the UI and
+  `persist:football-source` for the player, with Sports' user agent and
+  blocked-host list. cinejoy's ad blocking stays on cinejoy's session only.
+- A player webview is refused unless the main process's subscription
+  answer (the one Movies' playback gate uses) is yes.
 
 ### Android (`mk-flix-app`, package `com.w2a.um1c`)
 
@@ -193,8 +201,8 @@ answers for the account.
    could even ship ahead.
 2. **Football UI: embedded mode.** Host bridge in `platform.ts`, rail
    controls, padlocks and `openPaywall`, standalone build unchanged.
-3. **Desktop host.** `BaseWindow` + views, the Football view, IPC for
-   subscription, paywall and switching, packaging Sports' `dist/`.
+3. **Desktop host.** The Football view, IPC for subscription, paywall and
+   switching, packaging Sports' built UI.
 4. **Android host.** `FootballActivity`, assets, intents and Back, TV.
 5. **Switching inside Movies.** "Football matches" and "Home" in
    `mkflix-menu.js`, Back at cinejoy's root opens home.
