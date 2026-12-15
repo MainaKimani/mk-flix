@@ -253,11 +253,38 @@
   function isNextEpisode(el) {
     return el.tagName === 'BUTTON' && /^\s*next episode\s*$/i.test(el.textContent || '');
   }
-  function nextEpisodeButton() {
+  // The site's "Skip Intro" button gets the same treatment, but only for
+  // its first ten seconds on screen: long enough to press it, after which it
+  // fades with the other controls like any of them.
+  var SKIP_INTRO_MS = 10000;
+  function isSkipIntro(el) {
+    return el.tagName === 'BUTTON' && /^\s*skip\s+intro\s*$/i.test(el.textContent || '');
+  }
+  function findButton(test) {
     var buttons = document.querySelectorAll('button');
-    for (var i = 0; i < buttons.length; i++) if (isNextEpisode(buttons[i])) return buttons[i];
+    for (var i = 0; i < buttons.length; i++) if (test(buttons[i])) return buttons[i];
     return null;
   }
+  function nextEpisodeButton() { return findButton(isNextEpisode); }
+  // When the visible "Skip Intro" button appeared; reset when it goes, so the
+  // same element shown again in the next episode gets its ten seconds too.
+  var introShown = null, introSince = 0, introTimer = null;
+  function skipIntroButton() {
+    var button = findButton(isSkipIntro);
+    if (!button || !usable(button)) { introShown = null; return null; }
+    if (button !== introShown) {
+      introShown = button;
+      introSince = Date.now();
+      clearTimeout(introTimer);
+      // Its ten seconds are up: if the controls are hidden, it hides now.
+      introTimer = setTimeout(function () {
+        if (root.classList.contains('mkf-chrome-hidden')) hideChrome();
+      }, SKIP_INTRO_MS + 50);
+    }
+    return Date.now() - introSince < SKIP_INTRO_MS ? button : null;
+  }
+  // The button that stays on screen while the controls are hidden, if any.
+  function keptButton() { return nextEpisodeButton() || skipIntroButton(); }
   var root = document.documentElement;
   var chromeStyle = document.createElement('style');
   chromeStyle.id = 'mkflix-tv-player-style';
@@ -286,7 +313,7 @@
     var vr = v.getBoundingClientRect();
     // Its pop-up area can already be marked from an earlier pop-up in the
     // same place, and hiding any container would hide the button with it.
-    var keep = nextEpisodeButton();
+    var keep = keptButton();
     for (var a = keep; a; a = a.parentElement) a.removeAttribute('data-mkf-chrome');
     function mark(el) {
       if (el.hasAttribute('data-mkf-chrome') || /^(STYLE|SCRIPT|LINK|META)$/.test(el.tagName)) return;
@@ -376,13 +403,14 @@
     // 5. With the controls hidden, a key first brings them back. Only the
     // media keys also do their job; an OK or arrow press just reveals, so a
     // viewer can see what they're about to press.
-    // The exception is OK on the "Next Episode" button, which stays in view
-    // and highlighted while the controls are hidden: it plays on at once.
+    // The exception is OK on the "Next Episode" button, or on "Skip Intro" in
+    // its first ten seconds, which stay in view and highlighted while the
+    // controls are hidden: OK presses them at once.
     if (playerOn()) {
       var hidden = root.classList.contains('mkf-chrome-hidden');
+      var kept = key === 'Enter' && current && document.contains(current) && current === keptButton();
       showChrome();
-      var nextEpisode = key === 'Enter' && current && document.contains(current) && isNextEpisode(current);
-      if (hidden && !MEDIA_KEYS.test(key) && !nextEpisode) {
+      if (hidden && !MEDIA_KEYS.test(key) && !kept) {
         e.preventDefault(); e.stopImmediatePropagation();
         return;
       }
@@ -442,16 +470,23 @@
   }
   setInterval(rememberPlace, 500);
 
-  // Highlight the "Next Episode" button once, when it appears (each episode
-  // gets a new one). Not while "Still watching?" holds playback: that card
-  // handles the remote itself.
-  var offeredNext = null;
-  function offerNextEpisode() {
-    var button = nextEpisodeButton();
-    if (!button || button === offeredNext || window.__mkflixHold || !usable(button)) return;
-    offeredNext = button;
+  // Highlight the "Next Episode" or "Skip Intro" button once, when it
+  // appears (each showing of it, even when the site reuses the element). Not
+  // while "Still watching?" holds playback: that card handles the remote
+  // itself.
+  var offered = null, offeredAt = 0;
+  function offerKept() {
+    if (!playerOn()) return;
+    var button = keptButton();
+    if (!button || window.__mkflixHold || !usable(button)) return;
+    var shownAt = button === introShown ? introSince : 0;
+    if (button === offered && shownAt === offeredAt) return;
+    offered = button;
+    offeredAt = shownAt;
     highlight(button, 'down');
   }
+  // A button the site only shows or hides changes no nodes, so check often.
+  setInterval(offerKept, 500);
 
   new MutationObserver(function () {
     setViewport();
@@ -462,7 +497,7 @@
     if (playerOn()) {
       autostart();
       if (root.classList.contains('mkf-chrome-hidden')) markChrome();
-      offerNextEpisode();
+      offerKept();
     } else if (root.classList.contains('mkf-chrome-hidden')) {
       root.classList.remove('mkf-chrome-hidden');
       clearTimeout(hideTimer);
