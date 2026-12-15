@@ -440,12 +440,16 @@ ipcMain.on('mkflix:cj-created', (event) => {
 });
 // ---- Football mini app (football.js) ----
 const GATE = path.join(__dirname, 'mkflix-account.html');
+// The gate opened at one of its entry modes (#home, #open=movies, ...). The
+// window's page may be the gate already (under Football), and a load that
+// differs only after '#' wouldn't reload it, so the gate wouldn't run
+// again: a fresh query makes it a full load.
+function loadGate(win, hash) {
+  win.loadFile(GATE, { hash: hash || '', query: { at: String(Date.now()) } });
+}
 const football = setUpFootball({
   isSubscribed: () => subscribed,
-  // The window's page is usually the gate already (under Football), and a
-  // load that differs only after '#' wouldn't reload it, so the gate
-  // wouldn't run again: a fresh query makes it a full load.
-  loadGate: (win, hash) => win.loadFile(GATE, { hash: hash || '', query: { at: String(Date.now()) } }),
+  loadGate,
   dismissSplash: (win) => dismissSplash(win),
 });
 // The gate's Football choice. `matchId` reopens a match after paying for it.
@@ -453,6 +457,16 @@ ipcMain.on('mkflix:open-football', (event, matchId) => {
   if (!fromGate(event)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (win && event.sender === win.webContents) football.open(win, String(matchId || ''));
+});
+
+// Movies' menu (mkflix-menu.js): the home screen, or Football, via the gate.
+ipcMain.on('mkflix:open-home', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && event.sender === win.webContents) loadGate(win, 'home');
+});
+ipcMain.on('mkflix:switch-football', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win && event.sender === win.webContents) loadGate(win, 'open=football');
 });
 
 ipcMain.on('mkflix:refresh-subscription', () => { refreshSubscription(); });

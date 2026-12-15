@@ -728,12 +728,14 @@
   //   "home"         (Back from a page opened on the home screen, or Home in
   //                  Football): the home screen, with or without a subscription.
   //   "movies"       (Football's switch to Movies): the site, subscribed or not.
+  //   "football"     (Movies' switch to Football): Football, subscribed or not.
   //   "paywall"      (a blocked play in Football): the paywall, or Football
   //                  again if the subscription is active after all.
   var entryHash = location.hash;
   var entryMode = entryHash.indexOf("#subscription") === 0 ? "subscription"
     : entryHash === "#home" ? "home"
     : entryHash === "#open=movies" ? "movies"
+    : entryHash === "#open=football" ? "football"
     : entryHash.indexOf("#paywall") === 0 ? "paywall"
     : "launch";
   // The match a blocked Football play came from (#paywall&return=football:<id>):
@@ -770,6 +772,8 @@
             showHome(sub.active);
           } else if (mode === "movies") {
             openMovies();
+          } else if (mode === "football") {
+            openFootball();
           } else if (mode === "paywall") {
             if (sub.active) enterSite();
             else if (sub.renew) showRenew(sub.renew, "football", inactiveNotice(sub));

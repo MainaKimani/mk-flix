@@ -106,7 +106,9 @@ APK, and hands it to Android's installer; see `../release/README.md`).
   site's styling, re-applied if the SPA re-renders) that opens the gate's
   subscription page — status, plan and expiry for a subscriber, or the plans to
   subscribe for everyone else. This is the way back to payments for someone who
-  chose to browse without subscribing.
+  chose to browse without subscribing. Next to it, "Home" opens Blendy Play's
+  home screen, and "Football" joins the site's own sections (main nav and
+  phone bottom bar, between Shows and My List) to switch to Football.
 - **Football mini app**: `FootballActivity` hosts the Football UI (from the
   blendy-sports repo, copied into the git-ignored `assets/football/` by
   `sync-football.sh`) over a player WebView. The gate's home screen opens it;

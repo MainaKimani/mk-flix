@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld('MKFlixNative', {
   // The home screen's Football choice (football.js); only the gate may.
   openFootball: (matchId) => ipcRenderer.send('mkflix:open-football', String(matchId || '')),
   hasFootball: () => ipcRenderer.sendSync('mkflix:has-football') === true,
+  // mkflix-menu.js on cinejoy.pk: the mini app switches, through the gate.
+  openHome: () => ipcRenderer.send('mkflix:open-home'),
+  switchToFootball: () => ipcRenderer.send('mkflix:switch-football'),
   // Version and platform, sent to the backend as X-App-Version / X-App-Platform.
   getAppVersion: () => appInfo().version,
   getPlatform: () => appInfo().platform,

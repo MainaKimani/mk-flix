@@ -67,7 +67,7 @@ home screen, in the places that mini app already uses for navigation:
 
 | Mini app | Where |
 |---|---|
-| Movies and shows | `mkflix-menu.js` already adds "My Subscription" to cinejoy's Settings submenu and its floating bottom bar. It adds "Football matches" (switch) and "Home" next to it. Never cinejoy's main nav, as now |
+| Movies and shows | `mkflix-menu.js` adds "Football" to cinejoy's own sections, between Shows and My List: in the main nav (text, like its neighbours) and in the phone's floating bottom bar (a football icon). "Home" goes next to "My Subscription" in the Settings list (under Settings on wide screens, the "You" sheet on phones) |
 | Football matches | The left rail gets "Movies and shows" (switch) near the bottom, and the rail's logo opens the home screen |
 | Both | Back (Android, TV remote, Esc on desktop) at the mini app's own root opens the home screen. Back on the home screen exits the app, as Back at the root does today |
 
@@ -167,8 +167,8 @@ its own preferences). So they never share a web contents:
   WebView's history so Back on the home screen leaves the app.
 - The player WebView refuses to open without the cached subscription answer
   in `MainActivity`'s preferences, whatever the UI asks.
-- Back on a gate screen with a back arrow uses it, so Back on the paywall
-  opened from a match returns to that match.
+- Movies: Back on cinejoy's first page (the page before it is the gate)
+  opens the home screen; Back on a gate screen with a back arrow uses it.
 - Football has its own activity because its two WebViews would add work to
   the Movies WebView, which already stutters on some TCL TVs. Movies'
   activity is unchanged.
@@ -214,8 +214,9 @@ answers for the account.
    switching, packaging Sports' built UI.
 4. **Android host.** `FootballActivity`, assets, intents and Back, TV.
    Done.
-5. **Switching inside Movies.** "Football matches" and "Home" in
-   `mkflix-menu.js`, Back at cinejoy's root opens home.
+5. **Switching inside Movies.** "Football" in cinejoy's nav and bottom bar,
+   "Home" in `mkflix-menu.js`'s Settings items, Back at cinejoy's root
+   opens home. Done.
 6. **Terms and release.** New Terms version, Blendy Play 1.8.0 on all
    platforms.
 

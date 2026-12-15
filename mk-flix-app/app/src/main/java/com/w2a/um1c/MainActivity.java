@@ -1443,10 +1443,24 @@ public class MainActivity extends Activity {
 
     private void backInHistory() {
         if (webView != null && webView.canGoBack()) {
-            webView.goBack();
+            if (backLeadsToGate() && isCineJoyUrl(webView.getUrl())) {
+                // The site's first page: Back goes to the home screen rather
+                // than to the gate's last screen, which would just send the
+                // user back here.
+                webView.loadUrl(gateUrl("home"));
+            } else {
+                webView.goBack();
+            }
         } else {
             super.onBackPressed();
         }
+    }
+
+    /** True when the page Back would return to is the gate. */
+    private boolean backLeadsToGate() {
+        WebBackForwardList history = webView.copyBackForwardList();
+        int i = history.getCurrentIndex() - 1;
+        return i >= 0 && history.getItemAtIndex(i).getUrl().startsWith(ACCOUNT_PAGE);
     }
 
     /**
@@ -2312,6 +2326,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean hasFootball() {
             return MainActivity.this.hasFootball();
+        }
+
+        // mkflix-menu.js on cinejoy.pk: the mini app switches, through the gate.
+        @JavascriptInterface
+        public void openHome() {
+            loadOnUiThread(gateUrl("home"));
+        }
+
+        @JavascriptInterface
+        public void switchToFootball() {
+            loadOnUiThread(gateUrl("open=football"));
         }
 
         @JavascriptInterface
