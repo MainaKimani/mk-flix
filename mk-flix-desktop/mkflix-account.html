@@ -110,6 +110,26 @@
     .card.wide [data-view="plans"] > button { margin-top: 12px; }
     .card.wide [data-view="plans"] > .link { margin-top: 12px; }
   }
+  /* Home screen: one choice per mini app. Stacked on phones, side by side
+     on wider screens (.card.duo). */
+  .apps { display: grid; gap: 12px; margin: 18px 0 6px; }
+  button.app { display: grid; justify-items: start; align-content: start; gap: 4px;
+    margin: 0; padding: 18px 18px 16px; text-align: left; font-family: inherit; font-weight: 400;
+    background: #141420; border: 1px solid var(--line); border-radius: 15px; color: var(--text); }
+  button.app:hover:not(:disabled) { border-color: var(--magenta); }
+  button.app:disabled { opacity: 1; }
+  button.app:disabled > :not(.app-tag) { opacity: 0.5; }
+  .app svg { width: 28px; height: 28px; margin-bottom: 8px; color: var(--cyan); }
+  .app-name { font-size: 17px; font-weight: 600; }
+  .app-desc { font-size: 13px; color: var(--muted); }
+  .app-tag { margin-top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--line); color: var(--muted); }
+  .app-tag.last { border-color: rgba(0,229,255,0.35); color: var(--cyan); }
+  @media (min-width: 640px) {
+    .card.duo { max-width: 600px; }
+    .card.duo .apps { grid-template-columns: 1fr 1fr; }
+    .card.duo button.app { min-height: 168px; padding: 22px 20px 18px; }
+  }
   .err { color: #ffb3bd; font-size: 13px; margin-top: 12px; text-align: center; min-height: 18px; }
   .spin { width: 34px; height: 34px; margin: 20px auto; border: 3px solid var(--line);
     border-top-color: var(--magenta); border-radius: 50%; animation: spin 0.9s linear infinite; }
@@ -297,6 +317,32 @@
       <button id="browse-btn" class="secondary">Browse without subscribing</button>
       <a class="link code-link hidden" data-go="code">Generate Server Key</a>
       <a class="link" id="logout-1">Sign out</a>
+    </section>
+
+    <!-- home: pick a mini app. Only inside the apps (window.MKFlixNative);
+         the browser extension goes straight to the site. Football isn't
+         built yet: its choice is shown, disabled, as coming soon. -->
+    <section data-view="home" class="hidden">
+      <h1>What do you want to watch?</h1>
+      <div class="note hidden" id="home-note" role="status">You can look around without a
+        subscription. Subscribe to watch.</div>
+      <div class="apps">
+        <button class="app" id="app-football" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5l4.3 3.1-1.6 5H9.3l-1.6-5z"></path><path d="M12 7.5V2.5M16.3 10.6l4.7-1.6M14.7 15.6l2.9 4.1M9.3 15.6l-2.9 4.1M7.7 10.6L3 9"></path></svg>
+          <span class="app-name">Football matches</span>
+          <span class="app-desc">Live and upcoming games</span>
+          <span class="app-tag">Coming soon</span>
+        </button>
+        <button class="app" id="app-movies" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"></path></svg>
+          <span class="app-name">Movies and shows</span>
+          <span class="app-desc">Films and series</span>
+          <span class="app-tag last hidden" id="movies-last">Last opened</span>
+        </button>
+      </div>
+      <button id="home-subscribe" class="hidden">Subscribe</button>
+      <a class="link" id="home-subscription">My Subscription</a>
+      <a class="link" id="logout-3">Sign out</a>
     </section>
 
     <!-- one-tap renew: the plan last paid for, from the number last used
@@ -579,8 +625,11 @@
     for (var i = 0; i < views.length; i++) {
       views[i].classList.toggle("hidden", views[i].getAttribute("data-view") !== name);
     }
-    // Only the paywall widens, to fit the plans side by side.
-    document.querySelector(".card").classList.toggle("wide", name === "plans");
+    // The paywall widens to fit the plans side by side, the home screen to
+    // fit its two choices.
+    var card = document.querySelector(".card");
+    card.classList.toggle("wide", name === "plans");
+    card.classList.toggle("duo", name === "home");
     var back = document.getElementById("back-btn");
     if (back) back.classList.toggle("hidden", !(name === "plans" || name === "active" || name === "renew"));
     var first = document.querySelector('[data-view="' + name + '"] input, [data-view="' + name + '"] button');
@@ -602,6 +651,7 @@
     var view = currentView();
     if (view === "plans" && paywallReturn === "subscription") checkAccess("subscription");
     else if (view === "renew" && renewReturn === "subscription") checkAccess("subscription");
+    else if (fromHome) checkAccess("home");
     else gotoSite();
   }
 
@@ -613,7 +663,38 @@
     nativeSplash(true);
     window.location.href = CINEJOY_URL;
   }
-  function enterSite() { gotoSite(); }
+  // --- Home screen and mini apps ------------------------------------------
+  // Inside the apps, a subscriber goes back to the mini app they used last,
+  // or to the home screen if there is none yet; browsing without a
+  // subscription always starts at the home screen. Without the app bridge
+  // (the browser extension, a plain browser) there is only the site.
+  var HAS_HOME = !!window.MKFlixNative;
+  var LAST_KEY = "blendy.lastMiniApp";
+  // Set when the user leaves the home screen for the paywall or their
+  // subscription page, so Back returns to the home screen, not the site.
+  var fromHome = false;
+  function lastMiniApp() { try { return localStorage.getItem(LAST_KEY); } catch (e) { return null; } }
+  function enterSite() {
+    if (!HAS_HOME) { gotoSite(); return; }
+    if (lastMiniApp() === "movies") gotoSite();
+    else showHome(true);
+  }
+  // "Browse without subscribing".
+  function browse() {
+    if (HAS_HOME) showHome(false); else gotoSite();
+  }
+  function showHome(active) {
+    fromHome = false;
+    document.getElementById("home-note").classList.toggle("hidden", !!active);
+    document.getElementById("home-subscribe").classList.toggle("hidden", !!active);
+    document.getElementById("movies-last").classList.toggle("hidden", lastMiniApp() !== "movies");
+    show("home");
+    try { document.getElementById("app-movies").focus(); } catch (e) {}
+  }
+  function openMovies() {
+    try { localStorage.setItem(LAST_KEY, "movies"); } catch (e) {}
+    gotoSite();
+  }
 
   // --- Flow ----------------------------------------------------------------
   // Where the gate was opened from decides what a subscriber sees:
@@ -621,6 +702,8 @@
   //                  without a subscription, the paywall says why.
   //   "subscription" (the "My Subscription" menu, after a payment): the
   //                  subscription page.
+  //   "home"         (Back from a page opened on the home screen): the home
+  //                  screen, with or without a subscription.
   var entryMode = location.hash.indexOf("#subscription") === 0 ? "subscription" : "launch";
   // Back from CineJoy's create panel because CineJoy refused for now (too
   // many new accounts from this network): say so once, on the next page.
@@ -649,7 +732,9 @@
         var sub = r.data;
         nativeSetSubscribed(sub.active);
         syncCinejoy().then(function () {
-          if (mode === "subscription") {
+          if (mode === "home") {
+            showHome(sub.active);
+          } else if (mode === "subscription") {
             if (sub.active || (sub.status && sub.status !== "NONE")) showSubscription(sub);
             else showPaywall(inactiveNotice(sub));
           } else if (sub.active) {
@@ -1027,7 +1112,7 @@
       secondary.onclick = function () { showPaywall(); paywallReturn = "subscription"; };
     } else {
       primary.textContent = "Choose a plan"; primary.onclick = showPaywall;
-      secondary.textContent = "Continue to Blendy Play"; secondary.onclick = gotoSite;
+      secondary.textContent = "Continue to Blendy Play"; secondary.onclick = browse;
     }
     show("active");
   }
@@ -1543,7 +1628,15 @@
   document.getElementById("referral").addEventListener("input", onReferralInput);
   document.getElementById("referral").addEventListener("keydown", function (e) { if (e.key === "Enter") submitAuth(); });
   document.getElementById("pay-btn").addEventListener("click", pay);
-  document.getElementById("browse-btn").addEventListener("click", gotoSite);
+  document.getElementById("browse-btn").addEventListener("click", browse);
+  document.getElementById("app-movies").addEventListener("click", openMovies);
+  document.getElementById("home-subscribe").addEventListener("click", function () {
+    showPaywall(); fromHome = true;
+  });
+  document.getElementById("home-subscription").addEventListener("click", function () {
+    checkAccess("subscription"); fromHome = true;
+  });
+  document.getElementById("logout-3").addEventListener("click", logout);
   document.getElementById("logout-2").addEventListener("click", logout);
   document.getElementById("retry-btn").addEventListener("click", function () { checkAccess(retryMode); });
   document.getElementById("back-btn").addEventListener("click", goBack);
@@ -1581,7 +1674,7 @@
   document.getElementById("terms-back").addEventListener("click", function () { closeTerms(false); });
   document.getElementById("renew-pay").addEventListener("click", payRenew);
   document.getElementById("renew-change").addEventListener("click", changeRenew);
-  document.getElementById("renew-browse").addEventListener("click", gotoSite);
+  document.getElementById("renew-browse").addEventListener("click", browse);
   document.getElementById("renew-terms-ok").addEventListener("change", updateRenewButton);
   document.getElementById("renew-terms-link").addEventListener("click", function (e) { e.preventDefault(); openTerms("renew"); });
   document.getElementById("ending-continue").addEventListener("click", function () { stopEnding(); enterSite(); });
