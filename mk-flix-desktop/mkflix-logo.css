@@ -20,3 +20,20 @@ svg.loading-logo { animation: mkflix-pulse 1.6s ease-in-out infinite !important;
    bar in the page) sits over the fixed top bar, so the back arrow and the
    logo can't be tapped. Keep it just below the bar. */
 .md\:hidden.pt-24.px-6.relative.z-50 { z-index: 40 !important; }
+
+/* CineJoy's Christmas decorations: the falling snow, the string of lights
+   across the top, the Santa hat on the logo, the snow on the menu bars
+   (.cap) and the bulbs hanging under the top one (.eaves). */
+.app-shell > .snowfall,
+.app-shell > .lights,
+svg.santa-hat,
+.app-shell span.cap,
+.app-shell span.eaves { display: none !important; }
+
+/* CineJoy's Chat button, in the menu bar and on phones next to it. On wide
+   screens it sits in a rounded frame of its own, which would be left behind
+   as a small dot. */
+button[aria-label="Chat"],
+div.glass-header:has(> button[aria-label="Chat"]):not(:has(> button:not([aria-label="Chat"]))) {
+  display: none !important;
+}

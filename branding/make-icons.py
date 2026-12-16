@@ -41,6 +41,32 @@ RES = ROOT / "mk-flix-app" / "app" / "src" / "main" / "res"
 ANDROID_ASSETS = ROOT / "mk-flix-app" / "app" / "src" / "main" / "assets"
 
 # Android density buckets: legacy icon size (48dp) and adaptive layer size (108dp).
+# Fixes to cinejoy.pk's own page, added to mkflix-logo.css after the logo
+# rules so the apps apply them before the page first paints.
+SITE_CSS = r"""
+/* CineJoy's Settings page on phones: its content box (z-50, after the top
+   bar in the page) sits over the fixed top bar, so the back arrow and the
+   logo can't be tapped. Keep it just below the bar. */
+.md\:hidden.pt-24.px-6.relative.z-50 { z-index: 40 !important; }
+
+/* CineJoy's Christmas decorations: the falling snow, the string of lights
+   across the top, the Santa hat on the logo, the snow on the menu bars
+   (.cap) and the bulbs hanging under the top one (.eaves). */
+.app-shell > .snowfall,
+.app-shell > .lights,
+svg.santa-hat,
+.app-shell span.cap,
+.app-shell span.eaves { display: none !important; }
+
+/* CineJoy's Chat button, in the menu bar and on phones next to it. On wide
+   screens it sits in a rounded frame of its own, which would be left behind
+   as a small dot. */
+button[aria-label="Chat"],
+div.glass-header:has(> button[aria-label="Chat"]):not(:has(> button:not([aria-label="Chat"]))) {
+  display: none !important;
+}
+"""
+
 DENSITIES = {"mdpi": (48, 108), "hdpi": (72, 162), "xhdpi": (96, 216),
              "xxhdpi": (144, 324), "xxxhdpi": (192, 432)}
 
@@ -154,7 +180,8 @@ def main():
         "@keyframes mkflix-pulse {\n"
         "  0%, 100% { opacity: 1; transform: scale(1); }\n"
         "  50% { opacity: 0.7; transform: scale(0.94); }\n"
-        "}\n")
+        "}\n"
+        + SITE_CSS)
     for folder in (DESKTOP, ANDROID_ASSETS):
         (folder / "mkflix-logo.css").write_text(logo_css)
 
