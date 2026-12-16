@@ -30,6 +30,11 @@ svg.santa-hat,
 .app-shell span.cap,
 .app-shell span.eaves { display: none !important; }
 
+/* CineJoy's news banner ("News from Cinejoy"), dropped below the menu bar
+   to announce things such as a new release. It speaks for CineJoy, so every
+   one of them goes. */
+.app-shell > .bulletin-row { display: none !important; }
+
 /* CineJoy's Chat button, in the menu bar and on phones next to it. On wide
    screens it sits in a rounded frame of its own, which would be left behind
    as a small dot. */
