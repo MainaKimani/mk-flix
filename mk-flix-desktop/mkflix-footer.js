@@ -62,27 +62,45 @@
   }
 
   var ON_SITE = /\s+on Cinejoy\b/gi;
-  function relabel() {
-    if (!document.body) return;
-    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (n) {
-        return /on Cinejoy/i.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-      }
-    });
+  function fix(n) {
+    if (/on Cinejoy/i.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(ON_SITE, "");
+  }
+  // Every text node under root. The first pass covers the whole page; after
+  // that only what changed is walked, since rescanning a page of thousands
+  // of nodes on every change is slow on TVs.
+  function relabel(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { fix(root); return; }
+    if (root.nodeType !== 1) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     var n, found = [];
     while ((n = walker.nextNode())) found.push(n);
-    for (var i = 0; i < found.length; i++) found[i].nodeValue = found[i].nodeValue.replace(ON_SITE, "");
+    for (var i = 0; i < found.length; i++) fix(found[i]);
   }
 
-  var queued = false;
-  function onChange() {
+  // Changed nodes wait for the next frame, so a burst of changes is one pass.
+  var pending = [], queued = false;
+  function onChange(records) {
     ensure();
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(function () { queued = false; relabel(); });
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.type === "characterData") pending.push(r.target);
+      else for (var j = 0; j < r.addedNodes.length; j++) pending.push(r.addedNodes[j]);
+    }
+    if (pending.length !== 0 && !queued) {
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        var nodes = pending;
+        pending = [];
+        for (var k = 0; k < nodes.length; k++) {
+          if (nodes[k].isConnected) relabel(nodes[k]);
+        }
+      });
+    }
   }
 
   ensure();
-  relabel();
+  relabel(document.body);
   new MutationObserver(onChange).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 })();

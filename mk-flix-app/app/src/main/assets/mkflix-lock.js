@@ -50,20 +50,31 @@
   // Put the lock on the poster image's own bottom-right corner. The image's
   // parent becomes the positioning context, and the lock is offset to the
   // image's box, so a title below the poster (in the same card) doesn't push it.
-  function addLock(img) {
-    if (img.getAttribute("data-mkflix-locked")) return;
+  // Reads the layout only: addLock does the writing, after every poster has
+  // been measured (see run).
+  function measure(img) {
     var frame = img.parentElement;
-    if (!frame) return;
+    if (!frame) return null;
     var cs;
-    try { cs = getComputedStyle(frame); } catch (e) { return; }
-    if (cs.position === "static") frame.style.position = "relative";
+    try { cs = getComputedStyle(frame); } catch (e) { return null; }
+    return {
+      img: img,
+      frame: frame,
+      position: cs.position,
+      left: img.offsetLeft + img.offsetWidth - 26 - 6,
+      top: img.offsetTop + img.offsetHeight - 26 - 6
+    };
+  }
+
+  function addLock(m) {
+    if (m.position === "static") m.frame.style.position = "relative";
     var lock = document.createElement("span");
     lock.className = MARK;
     lock.innerHTML = LOCK_SVG;
-    lock.style.left = (img.offsetLeft + img.offsetWidth - 26 - 6) + "px";
-    lock.style.top = (img.offsetTop + img.offsetHeight - 26 - 6) + "px";
-    frame.appendChild(lock);
-    img.setAttribute("data-mkflix-locked", "1");
+    lock.style.left = m.left + "px";
+    lock.style.top = m.top + "px";
+    m.frame.appendChild(lock);
+    m.img.setAttribute("data-mkflix-locked", "1");
   }
 
   function removeAll() {
@@ -76,20 +87,33 @@
   function run() {
     if (subscribed()) { removeAll(); return; }
     ensureStyle();
-    var imgs = document.querySelectorAll("img");
+    // Measuring an image makes the page work out its layout, so images that
+    // already have their padlock are skipped.
+    var imgs = document.querySelectorAll("img:not([data-mkflix-locked])");
+    // Measure every image before changing anything: a measurement after a
+    // change makes the browser lay out the whole page again, once per poster,
+    // which takes seconds on a TV.
+    var found = [];
     for (var i = 0; i < imgs.length; i++) {
-      if (isPoster(imgs[i])) addLock(imgs[i]);
+      if (isPoster(imgs[i])) {
+        var m = measure(imgs[i]);
+        if (m) found.push(m);
+      }
     }
+    for (var j = 0; j < found.length; j++) addLock(found[j]);
   }
 
+  // At most twice a second: while the site draws, it changes the page every
+  // frame, and checking every image each time slows TVs down.
+  var SCAN_MS = 500;
   var scheduled = false;
   function schedule() {
     if (scheduled) return;
     scheduled = true;
-    (window.requestAnimationFrame || window.setTimeout)(function () {
+    setTimeout(function () {
       scheduled = false;
       run();
-    }, 0);
+    }, SCAN_MS);
   }
 
   run();
