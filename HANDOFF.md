@@ -634,7 +634,7 @@ backend). Step-by-step guide: `mk-flix-be/DEPLOY.md`.
   callback and the reconcile job settling a payment twice. To move to
   PostgreSQL/MySQL later: `dumpdata`, set the database in `.env`, `migrate`,
   `loaddata`.
-- **Cron:** `reconcile_payments` every 5 minutes (`reconcile.log`);
+- **Cron:** `reconcile_payments` every minute (`reconcile.log`);
   `send_queued_emails` every minute (`email.log`); a `curl` of `/api/plans`
   every 2 minutes to keep the app running; a daily SQLite backup (Python
   `sqlite3` backup API) into `~/blendyplay-backups`, keeping 14 days.
