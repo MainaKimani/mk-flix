@@ -254,9 +254,9 @@
     return el.tagName === 'BUTTON' && /^\s*next episode\s*$/i.test(el.textContent || '');
   }
   // The site's "Skip Intro" button gets the same treatment, but only for
-  // its first ten seconds on screen: long enough to press it, after which it
+  // its first 30 seconds on screen: long enough to press it, after which it
   // fades with the other controls like any of them.
-  var SKIP_INTRO_MS = 10000;
+  var SKIP_INTRO_MS = 30000;
   function isSkipIntro(el) {
     return el.tagName === 'BUTTON' && /^\s*skip\s+intro\s*$/i.test(el.textContent || '');
   }
@@ -267,7 +267,7 @@
   }
   function nextEpisodeButton() { return findButton(isNextEpisode); }
   // When the visible "Skip Intro" button appeared; reset when it goes, so the
-  // same element shown again in the next episode gets its ten seconds too.
+  // same element shown again in the next episode gets its 30 seconds too.
   var introShown = null, introSince = 0, introTimer = null;
   function skipIntroButton() {
     var button = findButton(isSkipIntro);
@@ -276,7 +276,7 @@
       introShown = button;
       introSince = Date.now();
       clearTimeout(introTimer);
-      // Its ten seconds are up: if the controls are hidden, it hides now.
+      // Its 30 seconds are up: if the controls are hidden, it hides now.
       introTimer = setTimeout(function () {
         if (root.classList.contains('mkf-chrome-hidden')) hideChrome();
       }, SKIP_INTRO_MS + 50);
@@ -404,7 +404,7 @@
     // media keys also do their job; an OK or arrow press just reveals, so a
     // viewer can see what they're about to press.
     // The exception is OK on the "Next Episode" button, or on "Skip Intro" in
-    // its first ten seconds, which stay in view and highlighted while the
+    // its first 30 seconds, which stay in view and highlighted while the
     // controls are hidden: OK presses them at once.
     if (playerOn()) {
       var hidden = root.classList.contains('mkf-chrome-hidden');
